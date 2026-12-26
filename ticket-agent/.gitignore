@@ -1,0 +1,16 @@
+/.idea
+/.venv/*
+
+# 环境变量（含密钥，禁止提交）
+.env
+.env.local
+.env.*.local
+
+# Python 缓存 / 测试产物
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# 本地临时探针脚本与脚本生成物
+_probe_*
+scripts/.seed_ids.json
