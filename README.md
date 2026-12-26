@@ -13,7 +13,7 @@
 | 向量模型 | 本地 Ollama · qwen3-embedding:0.6b（1024 维） |
 | 向量库 | Milvus 3.0（知识库 / 工单两个集合） |
 | 管理工具 | Attu 3.0（Milvus Web UI） |
-| 部署 | Docker Compose（Milvus / etcd / MinIO / Attu / PostgreSQL） |
+| 部署 | Docker Compose（Milvus / etcd / MinIO / Attu） |
 
 ## 架构与数据流向
 
