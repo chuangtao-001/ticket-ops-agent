@@ -32,14 +32,15 @@
 ## 目录结构
 
 ```
-Agent-project/
+ticket-ops-agent/
 ├── ticket-frontend/   # Vue 3 前端
 ├── ticket-backend/    # Spring Boot 业务后端
 ├── ticket-agent/      # Python AI Agent
-│   ├── app/           # 主程序（llm / vector_store / tools / agent / routes）
+│   ├── app/           # 主程序（llm / vector_store / tools / agent / chat_agent / routes）
 │   ├── tests/         # pytest 测试（18 个用例）
 │   ├── scripts/       # seed_data.py 种子数据脚本
 │   └── .env           # 模型/向量库/服务地址配置（不入库）
+├── docs/              # 架构图、演示截图、请求记录、init.sql、docker-compose.yml
 └── README.md
 ```
 
@@ -65,14 +66,25 @@ cp application-local.yml.example application-local.yml   # 填入 DB_PASSWORD、
 > **关键**：`.env` 的 `AGENT_TOKEN` 必须与后端 `application-local.yml` 的 `agent.token` **完全一致**，
 > 这是 Agent 调用后端时的内部信任令牌（`SaTokenConfig` 做原文比对），不一致会导致 Agent 调后端一律 401。
 
-### 1. 基础设施
+### 1. 基础设施（Milvus + Attu）
 
-`docker compose -f D:/develop/Agent/Milvus/docker-compose.yml up -d`
-- Milvus：`http://localhost:19530`，Attu：`http://localhost:3000`
+仓库提供了精简的本地编排文件 `docs/docker-compose.yml`（Milvus 3.0 standalone + etcd + MinIO + Attu 3.0），在项目根目录执行：
+
+```bash
+docker compose -f docs/docker-compose.yml up -d
+```
+
+启动后：Milvus `http://localhost:19530`，Attu `http://localhost:3000`。若已有自己的 Milvus 实例，只需保证版本兼容并把 `.env` 的 `MILVUS_HOST` 指过去即可。
+
+> `docs/docker-compose.yml` 中 MinIO 的默认密码仅供本地演示；公网部署请通过 `MINIO_ROOT_PASSWORD` 环境变量覆盖。
 
 ### 2. MySQL
 
-执行 `D:/BaiduNetdiskDownload/资料/init.sql` 建库建表（密码已用 BCrypt 哈希存储）。
+执行仓库自带的 `docs/init.sql` 建库建表（含演示账号，密码已用 BCrypt 哈希存储）：
+
+```bash
+mysql -u root -p < docs/init.sql
+```
 
 ### 3. 启动服务
 
@@ -89,6 +101,7 @@ cd ticket-frontend && npm install && npm run dev   # http://localhost:5173
 ```
 
 > 也可用环境变量直接注入后端：`DB_PASSWORD=xxx AGENT_TOKEN=yyy mvn spring-boot:run`。
+> 非 Windows 环境把 `.venv/Scripts/python.exe` 换成 `.venv/bin/python`。
 
 ## 安全设计
 
@@ -156,7 +169,7 @@ cd ticket-agent
 `.env` 的 `AGENT_TOKEN` 与后端 `application-local.yml` 的 `agent.token` 不一致。两者必须逐字符相同（不要加 `Bearer ` 前缀，后端做原文比对）。
 
 **Q2：登录明明密码对却提示失败？**
-确认数据库 `t_user.password` 是 60 字符的 BCrypt 哈希（`$2b$...`）。若还是旧明文，重新执行 `init.sql`，或手动 `ALTER TABLE t_user MODIFY password VARCHAR(100)` + 用 BCrypt 重新生成哈希。
+确认数据库 `t_user.password` 是 60 字符的 BCrypt 哈希（`$2a$...` 或 `$2b$...`）。若还是旧明文，重新执行 `docs/init.sql`，或手动 `ALTER TABLE t_user MODIFY password VARCHAR(100)` + 用 BCrypt 重新生成哈希。
 
 **Q3：命令行 `python app/main.py` 报找不到 app 模块？**
 要带包名用模块方式启动：`python -m uvicorn app.main:app`。IDEA 直接跑 `app/main.py` 能成是因为 IDE 把项目根加进了 `sys.path`。
@@ -168,4 +181,4 @@ cd ticket-agent
 LangChain 的 `OpenAIEmbeddings` 默认会预切 token，需传 `check_embedding_ctx_length=False`（已在 `app/llm.py` 中处理）。
 
 **Q6：Attu「数据浏览器」打不开？**
-Attu 3.0 的 SSRF 防护会拦截它访问 Milvus 内部 IP。在 compose 的 attu 服务加 `ATTU_SSRF_ALLOWLIST=milvus` 并重建容器（已写入 `D:/develop/Agent/Milvus/docker-compose.yml`）。
+Attu 3.0 的 SSRF 防护会拦截它访问 Milvus 内部 IP。在 compose 的 attu 服务加 `ATTU_SSRF_ALLOWLIST=milvus` 并重建容器（仓库的 `docs/docker-compose.yml` 已包含该配置）。
